@@ -3,30 +3,25 @@
 #include <string>
 #include <fstream>
 #include <sstream>
-#include <unordered_map>
 #include <iostream>
 #include <algorithm>
 #include <cctype>
 
-// Смещения по умолчанию — НЕПРОВЕРЕНЫ для вашей сборки.
-// Взяты из публичного issue (сентябрь 2026) и могут быть неактуальны.
-// Используйте offsets.txt для подстановки актуальных значений из cs2-dumper.
+// Значения — из твоего cs2-dumper (build 2026-12-29).
+// Перезаписываются через offsets.txt рядом с exe.
 namespace offsets {
 
 struct ClientOffsets {
-    uintptr_t dwEntityList = 0x1A2D2B0;
-    uintptr_t dwLocalPlayerPawn = 0x1A3E4C0;
-    uintptr_t dwViewMatrix = 0x1A3D0E0;
+    uintptr_t dwEntityList       = 0x2714590;
+    uintptr_t dwLocalPlayerPawn  = 0x255EAB8;
+    uintptr_t dwViewMatrix       = 0x25643D0;
 
-    uintptr_t m_iHealth = 0x344;
-    uintptr_t m_iTeamNum = 0x3C8;
-    uintptr_t m_lifeState = 0x338;
-    uintptr_t m_pGameSceneNode = 0x328;
-    uintptr_t m_vecAbsOrigin = 0xD0;
-    uintptr_t m_bDormant = 0xE8;
-
-    uintptr_t entity_stride = 0x78;
-    uintptr_t entity_ptr_offset = 0x10;
+    uintptr_t m_iHealth          = 0x34C;
+    uintptr_t m_iTeamNum         = 0x3E7;
+    uintptr_t m_lifeState        = 0x354;
+    uintptr_t m_pGameSceneNode   = 0x330;
+    uintptr_t m_vecAbsOrigin     = 0xC8;
+    uintptr_t m_bDormant         = 0x103;
 };
 
 inline ClientOffsets g_client;
@@ -60,8 +55,6 @@ inline bool load_from_file(const std::string& path = "offsets.txt") {
             else if (key == "m_pGameSceneNode") { g_client.m_pGameSceneNode = v; any = true; }
             else if (key == "m_vecAbsOrigin") { g_client.m_vecAbsOrigin = v; any = true; }
             else if (key == "m_bDormant") { g_client.m_bDormant = v; any = true; }
-            else if (key == "entity_stride") { g_client.entity_stride = v; any = true; }
-            else if (key == "entity_ptr_offset") { g_client.entity_ptr_offset = v; any = true; }
         } catch (...) {
             std::cerr << "[offsets] bad value for key: " << key << "\n";
         }
