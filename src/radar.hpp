@@ -58,7 +58,7 @@ public:
                 continue;
             }
 
-            auto pawn_ptr = mem.read<uintptr_t>(*chunk + 0x78 * (i & 0x1FF));
+            auto pawn_ptr = mem.read<uintptr_t>(*chunk + 0x70 * (i & 0x1FF));
             if (!pawn_ptr || !valid_ptr(*pawn_ptr)) {
                 if (i <= 8) std::cout << "[dbg] i=" << i << " pawn invalid (raw=0x"
                                       << std::hex << (pawn_ptr ? *pawn_ptr : 0)
