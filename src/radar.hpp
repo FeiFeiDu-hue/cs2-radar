@@ -6,18 +6,15 @@
 #include <optional>
 #include <cmath>
 #include <cstdio>
+#include <cstdint>
 
-struct Vec3 {
-    float x, y, z;
-};
+struct Vec3 { float x, y, z; };
 
 struct PlayerInfo {
     uintptr_t pawn;
     Vec3 origin;
-    int team;
+    uint8_t team;
     int health;
-    bool alive;
-    bool dormant;
 };
 
 class Radar {
@@ -33,50 +30,48 @@ public:
         std::vector<PlayerInfo> out;
         if (!mem.attached()) return out;
         const uintptr_t base = mem.module_base();
+
         auto entity_list = mem.read<uintptr_t>(base + offsets::g_client.dwEntityList);
         if (!entity_list || *entity_list == 0) return out;
 
         auto local_pawn = mem.read<uintptr_t>(base + offsets::g_client.dwLocalPlayerPawn);
         if (!local_pawn || *local_pawn == 0) return out;
 
-        auto local_node = mem.read<uintptr_t>(*local_pawn + offsets::g_client.m_pGameSceneNode);
-        if (!local_node || *local_node == 0) return out;
-        auto local_origin = mem.read<Vec3>(*local_node + offsets::g_client.m_vecAbsOrigin);
-        if (!local_origin) return out;
-
-        auto local_team = mem.read<int>(*local_pawn + offsets::g_client.m_iTeamNum);
+        auto local_team = mem.read<uint8_t>(*local_pawn + offsets::g_client.m_iTeamNum);
         if (!local_team) return out;
 
-        auto list_ptr = mem.read<uintptr_t>(*entity_list);
-        if (!list_ptr || *list_ptr == 0) return out;
+        for (int i = 1; i <= cfg.max_entities; ++i) {
+            // chunked array: 512 сущностей на чанк.
+            // Смещения 0x10 / 0x78 / 0x1FF — по памяти, сборка неизвестна.
+            auto chunk = mem.read<uintptr_t>(*entity_list + 0x10 + 8 * (i >> 9));
+            if (!chunk || *chunk == 0) continue;
 
-        for (int i = 0; i < cfg.max_entities; ++i) {
-            uintptr_t entry = *list_ptr + i * offsets::g_client.entity_stride;
-            auto pawn_ptr = mem.read<uintptr_t>(entry + offsets::g_client.entity_ptr_offset);
+            auto pawn_ptr = mem.read<uintptr_t>(*chunk + 0x78 * (i & 0x1FF));
             if (!pawn_ptr || *pawn_ptr == 0) continue;
 
-            auto dormant = mem.read<bool>(*pawn_ptr + offsets::g_client.m_bDormant);
+            auto node = mem.read<uintptr_t>(*pawn_ptr + offsets::g_client.m_pGameSceneNode);
+            if (!node || *node == 0) continue;
+
+            auto dormant = mem.read<bool>(*node + offsets::g_client.m_bDormant);
             if (!dormant || *dormant) continue;
 
-            auto life_state = mem.read<int>(*pawn_ptr + offsets::g_client.m_lifeState);
+            auto life_state = mem.read<uint8_t>(*pawn_ptr + offsets::g_client.m_lifeState);
             if (!life_state || *life_state != 0) continue;
 
-            auto team = mem.read<int>(*pawn_ptr + offsets::g_client.m_iTeamNum);
+            auto team = mem.read<uint8_t>(*pawn_ptr + offsets::g_client.m_iTeamNum);
             if (!team) continue;
             if (cfg.team_only && *team == *local_team) continue;
 
             auto health = mem.read<int>(*pawn_ptr + offsets::g_client.m_iHealth);
             if (!health || *health <= 0 || *health > 100) continue;
 
-            auto node = mem.read<uintptr_t>(*pawn_ptr + offsets::g_client.m_pGameSceneNode);
-            if (!node || *node == 0) continue;
             auto origin = mem.read<Vec3>(*node + offsets::g_client.m_vecAbsOrigin);
             if (!origin) continue;
 
             if (!std::isfinite(origin->x) || !std::isfinite(origin->y) || !std::isfinite(origin->z)) continue;
             if (std::fabs(origin->x) > 20000.0f || std::fabs(origin->y) > 20000.0f) continue;
 
-            out.push_back({ *pawn_ptr, *origin, *team, *health, true, false });
+            out.push_back({ *pawn_ptr, *origin, *team, *health });
         }
         return out;
     }
@@ -95,7 +90,6 @@ public:
         for (const auto& pl : players) {
             float dx = pl.origin.x * scale;
             float dy = pl.origin.y * scale;
-
             ImVec2 screen = { center.x + dx, center.y - dy };
             ImU32 color = (pl.team == 2) ? IM_COL32(255, 80, 80, 255)
                                          : IM_COL32(80, 160, 255, 255);
