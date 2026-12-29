@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <iostream>
 
 struct Vec3 { float x, y, z; };
 
@@ -32,21 +33,37 @@ public:
         const uintptr_t base = mem.module_base();
 
         auto entity_list = mem.read<uintptr_t>(base + offsets::g_client.dwEntityList);
-        if (!entity_list || *entity_list == 0) return out;
+        if (!entity_list || *entity_list == 0) {
+            std::cout << "[dbg] entity_list=0x0 (read failed)\n";
+            return out;
+        }
+        std::cout << "[dbg] entity_list=0x" << std::hex << *entity_list << std::dec << "\n";
 
         auto local_pawn = mem.read<uintptr_t>(base + offsets::g_client.dwLocalPlayerPawn);
-        if (!local_pawn || *local_pawn == 0) return out;
+        if (!local_pawn || *local_pawn == 0) {
+            std::cout << "[dbg] local_pawn=0x0 (read failed)\n";
+            return out;
+        }
 
         auto local_team = mem.read<uint8_t>(*local_pawn + offsets::g_client.m_iTeamNum);
-        if (!local_team) return out;
+        if (!local_team) {
+            std::cout << "[dbg] local_team read failed\n";
+            return out;
+        }
+        std::cout << "[dbg] local_pawn=0x" << std::hex << *local_pawn
+                  << " local_team=" << std::dec << (int)*local_team << "\n";
 
         for (int i = 1; i <= cfg.max_entities; ++i) {
-            // chunked array: 512 сущностей на чанк.
-            // Смещения 0x10 / 0x78 / 0x1FF — по памяти, сборка неизвестна.
             auto chunk = mem.read<uintptr_t>(*entity_list + 0x10 + 8 * (i >> 9));
-            if (!chunk || *chunk == 0) continue;
+            if (!chunk || *chunk == 0) {
+                if (i <= 8) std::cout << "[dbg] i=" << i << " chunk=0x0\n";
+                continue;
+            }
 
             auto pawn_ptr = mem.read<uintptr_t>(*chunk + 0x78 * (i & 0x1FF));
+            if (i <= 8) std::cout << "[dbg] i=" << i
+                << " chunk=0x" << std::hex << *chunk
+                << " pawn=0x" << (pawn_ptr ? *pawn_ptr : 0) << std::dec << "\n";
             if (!pawn_ptr || *pawn_ptr == 0) continue;
 
             auto node = mem.read<uintptr_t>(*pawn_ptr + offsets::g_client.m_pGameSceneNode);
